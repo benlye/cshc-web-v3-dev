@@ -25,10 +25,10 @@ services:
       - ../cshc-web:/app
       - /app/node_modules  # Prevent host from overwriting container's node_modules
     ports:
-      - "3000:8080"  # Map host port 3000 to container port 8080
+      - "3000:3000"
     env_file:
       - .env
-    command: npm run dev
+    command: npm run dev -- --host 0.0.0.0
     stdin_open: true
     tty: true
 
