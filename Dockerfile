@@ -1,0 +1,74 @@
+FROM python:3.6-buster
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    NODE_VERSION=10.15.0
+
+# Update sources.list to use Debian archive for Buster
+RUN sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
+    sed -i 's|security.debian.org|archive.debian.org|g' /etc/apt/sources.list && \
+    sed -i '/buster-updates/d' /etc/apt/sources.list
+
+# Install system dependencies including build tools
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    make \
+    build-essential \
+    python-dev \
+    python \
+    libjpeg-dev \
+    libpq-dev \
+    default-libmysqlclient-dev \
+    libssl-dev \
+    zlib1g-dev \
+    libffi-dev \
+    libyaml-dev \
+    gettext \
+    memcached \
+    git \
+    curl \
+    wget \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Node.js from official binaries
+RUN curl -fsSLO https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz \
+    && tar -xJf node-v${NODE_VERSION}-linux-x64.tar.xz -C /usr/local --strip-components=1 \
+    && rm node-v${NODE_VERSION}-linux-x64.tar.xz \
+    && ln -s /usr/local/bin/node /usr/local/bin/nodejs
+
+# Configure npm to use Python 2 for node-gyp
+RUN npm config set python /usr/bin/python2.7
+
+# Set working directory
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements/ /app/requirements/
+  # Install Python dependencies
+  # Use /usr/local/src for editable packages to avoid conflicts with mounted volumes
+  # Fix version conflicts
+  RUN mkdir -p /usr/local/src \
+      && pip install --upgrade pip \
+      && sed -i 's/django-contrib-comments==1.8.0/django-contrib-comments==1.9.0/g' requirements/base.txt \
+      && pip install 'graphene<3.0' \
+      && pip install --src /usr/local/src -r requirements/local.txt
+
+  # Copy package.json for npm dependencies
+  COPY package.json package-lock.json* /app/
+
+  # Install npm dependencies
+  RUN npm install
+
+  # Create directory for AWS credentials
+  RUN mkdir -p /root/.aws
+
+  # Expose ports
+  EXPOSE 8000 8080
+
+  # Default command
+  CMD ["/bin/bash"]

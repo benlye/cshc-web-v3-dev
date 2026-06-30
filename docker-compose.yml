@@ -1,0 +1,40 @@
+#version: '3.8'
+
+services:
+  web:
+    image: cshc-web-v3-dev:latest
+    container_name: cshc-web
+    volumes:
+      - ../cshc-web:/app
+      - /app/node_modules  # Prevent host from overwriting container's node_modules
+      - ~/.aws:/root/.aws:ro  # Mount AWS credentials from host
+    ports:
+      - "8000:8000"  # Django
+    env_file:
+      - .env
+    depends_on:
+      - memcached
+    command: /bin/bash -c "cd src && python manage.py runserver 0.0.0.0:8000"
+    stdin_open: true
+    tty: true
+
+  webpack:
+    image: cshc-web-v3-dev:latest
+    container_name: cshc-webpack
+    volumes:
+      - ../cshc-web:/app
+      - /app/node_modules  # Prevent host from overwriting container's node_modules
+    ports:
+      - "3000:8080"  # Map host port 3000 to container port 8080
+    env_file:
+      - .env
+    command: npm run dev
+    stdin_open: true
+    tty: true
+
+  memcached:
+    image: memcached:alpine
+    container_name: cshc-memcached
+    command: memcached -u memcached
+    ports:
+      - "11211:11211"
