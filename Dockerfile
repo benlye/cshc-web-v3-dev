@@ -33,6 +33,7 @@ RUN apt-get update && apt-get install -y \
     curl \
     wget \
     xz-utils \
+    sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js from official binaries
@@ -49,26 +50,28 @@ WORKDIR /app
 
 # Copy requirements first for better caching
 COPY requirements/ /app/requirements/
-  # Install Python dependencies
-  # Use /usr/local/src for editable packages to avoid conflicts with mounted volumes
-  # Fix version conflicts
-  RUN mkdir -p /usr/local/src \
-      && pip install --upgrade pip \
-      && sed -i 's/django-contrib-comments==1.8.0/django-contrib-comments==1.9.0/g' requirements/base.txt \
-      && pip install 'graphene<3.0' \
-      && pip install --src /usr/local/src -r requirements/local.txt
 
-  # Copy package.json for npm dependencies
-  COPY package.json package-lock.json* /app/
+# Install Python dependencies
+# Use /usr/local/src for editable packages to avoid conflicts with mounted volumes
+# Fix version conflicts
+RUN mkdir -p /usr/local/src \
+    && pip install --upgrade pip \
+    && sed -i 's/django-contrib-comments==1.8.0/django-contrib-comments==1.9.0/g' requirements/base.txt \
+    && pip install 'graphene<3.0' \
+    && pip install --src /usr/local/src -r requirements/local.txt
 
-  # Install npm dependencies
-  RUN npm install
+# Copy package.json for npm dependencies
+COPY package.json package-lock.json* /app/
 
-  # Create directory for AWS credentials
-  RUN mkdir -p /root/.aws
+# Install npm dependencies
+RUN npm install
 
-  # Expose ports
-  EXPOSE 8000 8080
+# Download mysql2sqlite script and make it executable
+RUN curl -fsSL https://raw.githubusercontent.com/dumblob/mysql2sqlite/refs/heads/master/mysql2sqlite -o /usr/local/bin/mysql2sqlite \
+&& chmod +x /usr/local/bin/mysql2sqlite
 
-  # Default command
-  CMD ["/bin/bash"]
+# Create directory for AWS credentials
+RUN mkdir -p /root/.aws
+
+# Default command
+CMD ["/bin/bash"]

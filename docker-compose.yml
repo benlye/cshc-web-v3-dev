@@ -14,6 +14,7 @@ services:
       - .env
     depends_on:
       - memcached
+      - webpack
     command: /bin/bash -c "cd src && python manage.py runserver 0.0.0.0:8000"
     stdin_open: true
     tty: true
