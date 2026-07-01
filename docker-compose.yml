@@ -1,7 +1,7 @@
 
 services:
   web:
-    image: cshc-web-v3-dev:latest
+    image: benlye/cshc-web-v3-dev:latest
     container_name: cshc-web
     volumes:
       - ../cshc-web:/app
@@ -18,7 +18,7 @@ services:
     tty: true
 
   webpack:
-    image: cshc-web-v3-dev:latest
+    image: benlye/cshc-web-v3-dev:latest
     container_name: cshc-webpack
     volumes:
       - ../cshc-web:/app

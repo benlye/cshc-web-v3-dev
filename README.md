@@ -79,17 +79,17 @@ cp .env.example .env
 
 Edit `.env` and add your actual secrets and configuration.
 
-### 4. Build the Docker container image:
-We need to build the Docker image before starting the containers. The image will contain the software stack and all dependencies and needed to serve a local copy of the site.
-
-The container uses the `requirements`, `package.json`, and `package-lock.json` files from the `cshc-web` repository to install Python and Node.js dependencies. These are downloaded dynamically each time the container is built.
+### 4. (OPTIONAL) Build the Docker container image:
+The container images can be built locally or pulled from Docker Hub. There is normally no need to build the image yourself, but if you prefer to, run:
 ```bash
 cd cshc-web-v3-dev
-docker build -t cshc-web-v3-dev .
+docker build -t benlye/cshc-web-v3-dev .
 ```
 
+If you skip this step, the published image will be automatically pulled from Docker Hub when you run `docker-compose up`.
+
 ### 5. Start the containers:
-Once the image is built, start the containers using Docker Compose. The `-d` flag runs the containers in detached mode (in the background). To run the containers in the foreground and see logs, omit the `-d` flag.
+Start the containers using Docker Compose. Use the `-d` flag runs the containers in detached mode (in the background) o to run the containers in the foreground and see logs, simply omit the `-d` flag.
 
 **Tip:** Run the containers in the foreground once to ensure that they start up without any errors (such as missing environmnent variables).
 
@@ -99,14 +99,29 @@ Once the image is built, start the containers using Docker Compose. The `-d` fla
 docker-compose up -d
 ```
 
-### 6. Run initial setup commands
+### 6. Check the containerers are running:
+```bash
+docker-compose ps
+```
+
+The output should show three containers running, similar to this:
+```
+$ docker-compose ps
+NAME             IMAGE                           COMMAND                  SERVICE     CREATED          STATUS          PORTS
+cshc-memcached   memcached:alpine                "docker-entrypoint.s…"   memcached   41 minutes ago   Up 41 minutes   0.0.0.0:11211->11211/tcp, [::]:11211->11211/tcp
+cshc-web         benlye/cshc-web-v3-dev:latest   "/bin/bash -c 'cd sr…"   web         41 minutes ago   Up 41 minutes   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+cshc-webpack     benlye/cshc-web-v3-dev:latest   "npm run dev -- --ho…"   webpack     41 minutes ago   Up 41 minutes   0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+$
+```
+
+### 7. Run initial setup commands
 Once the containers are up we need to run some initial setup commands to initialize the database and site configuration. 
 
 These steps are typically only needed one time, on first setup, but they can be used to refresh the database and local media files later if needed.
 
 The commands are run inside the `web` container using `docker-compose exec`. The `-w /app/src` flag sets the working directory to `/app/src` where the Django application code is located.
 
-#### 6.1. Import the latest database dump:
+#### 7.1. Import the latest database dump:
 This command will copy the latest MySQL DB dump from the production Amazon S3 bucket to the local file system and convert it into a local SQLite3 database.
 
 **NB:** The conversion phase takes several minutes to complete, so please be patient.
@@ -114,13 +129,13 @@ This command will copy the latest MySQL DB dump from the production Amazon S3 bu
 docker-compose exec -w /app/src web python manage.py import_db_dump
 ```
 
-#### 6.2. Copy media files:
+#### 7.2. Copy media files:
 This command will create a local cache of media files from the production Amazon S3 bucket. It will also update the media files in the `cshc-v3-staging` bucket if needed.
 ```bash
 docker-compose exec -w /app/src web python manage.py media_copy --local
 ```
 
-#### 6.3. Initialize the site:
+#### 7.3. Initialize the site:
 This command will initialize the site configuration and create and populate and necessary database tables for the stats. 
 
 It should always be run after importing an updated database dump.
@@ -162,6 +177,12 @@ docker-compose logs -f
 
 ```bash
 docker-compose down
+```
+
+### Check service status:
+
+```bash
+docker-compose ps
 ```
 
 ### Restart services:
