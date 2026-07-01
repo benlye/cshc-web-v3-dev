@@ -70,8 +70,5 @@ RUN npm install
 RUN curl -fsSL https://raw.githubusercontent.com/dumblob/mysql2sqlite/refs/heads/master/mysql2sqlite -o /usr/local/bin/mysql2sqlite \
 && chmod +x /usr/local/bin/mysql2sqlite
 
-# Create directory for AWS credentials
-RUN mkdir -p /root/.aws
-
 # Default command
 CMD ["/bin/bash"]
