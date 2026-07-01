@@ -5,7 +5,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     DEBIAN_FRONTEND=noninteractive \
-    NODE_VERSION=10.15.0
+    NODE_VERSION=10.15.0 \
+    CSHC_WEB_REPO=https://raw.githubusercontent.com/cshc/cshc-web/refs/heads/master
 
 # Update sources.list to use Debian archive for Buster
 RUN sed -i 's/deb.debian.org/archive.debian.org/g' /etc/apt/sources.list && \
@@ -48,8 +49,12 @@ RUN npm config set python /usr/bin/python2.7
 # Set working directory
 WORKDIR /app
 
-# Copy requirements first for better caching
-COPY requirements/ /app/requirements/
+# Download the requirement and package files from the cshc-web repository
+RUN mkdir -p /app/requirements \
+    && curl -fsSL ${CSHC_WEB_REPO}/package.json -o /app/package.json \
+    && curl -fsSL ${CSHC_WEB_REPO}/package-lock.json -o /app/package-lock.json \
+    && curl -fsSL ${CSHC_WEB_REPO}/requirements/base.txt -o /app/requirements/base.txt \
+    && curl -fsSL ${CSHC_WEB_REPO}/requirements/local.txt -o /app/requirements/local.txt
 
 # Install Python dependencies
 # Use /usr/local/src for editable packages to avoid conflicts with mounted volumes
@@ -59,9 +64,6 @@ RUN mkdir -p /usr/local/src \
     && sed -i 's/django-contrib-comments==1.8.0/django-contrib-comments==1.9.0/g' requirements/base.txt \
     && pip install 'graphene<3.0' \
     && pip install --src /usr/local/src -r requirements/local.txt
-
-# Copy package.json for npm dependencies
-COPY package.json package-lock.json* /app/
 
 # Install npm dependencies
 RUN npm install

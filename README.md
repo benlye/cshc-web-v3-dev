@@ -81,6 +81,8 @@ Edit `.env` and add your actual secrets and configuration.
 
 ### 4. Build the Docker container image:
 We need to build the Docker image before starting the containers. The image will contain the software stack and all dependencies and needed to serve a local copy of the site.
+
+The container uses the `requirements`, `package.json`, and `package-lock.json` files from the `cshc-web` repository to install Python and Node.js dependencies. These are downloaded dynamically each time the container is built.
 ```bash
 cd cshc-web-v3-dev
 docker build -t cshc-web-v3-dev .
@@ -101,6 +103,8 @@ docker-compose up -d
 Once the containers are up we need to run some initial setup commands to initialize the database and site configuration. 
 
 These steps are typically only needed one time, on first setup, but they can be used to refresh the database and local media files later if needed.
+
+The commands are run inside the `web` container using `docker-compose exec`. The `-w /app/src` flag sets the working directory to `/app/src` where the Django application code is located.
 
 #### 6.1. Import the latest database dump:
 This command will copy the latest MySQL DB dump from the production Amazon S3 bucket to the local file system and convert it into a local SQLite3 database.
