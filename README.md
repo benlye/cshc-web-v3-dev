@@ -1,58 +1,138 @@
 # Docker Development Environment for cshc-web
 
-## Prerequisites
+This is a Docker container and Docker Compose setup for the CSHC v3 website development environment. It is intended to serve a local copy of the `cshc-web` project with all necessary services (Django, Webpack, database, etc.) running in containers.
 
+The containerized development environment is ideal for maintaining consistency across different development machines and simplifying onboarding for new team members.
+- The requirements and packages are all pre-installed, elim­inating troublesome dependency conflicts.
+- It provides a consistent development environment across all machines, reducing "works on my machine" issues.
+
+## Docker Architecture
+- `web`: Django application server running on port 8000
+- `webpack`: Frontend asset bundler running on port 3000
+- `memcached`: Memcached service for caching on port 11211
+
+## Prerequisites
+Docker and Docker Compose are required to run this development environment. On Windows, WSL2 is used as the Docker backend.
 - Docker
 - Docker Compose
-- AWS credentials configured in `~/.aws/` (see development.md)
+- (Windows Only) Windows Subsystem for Linux v2 (WSL2)
 
-## Setup
+A clone of the [cshc-web](https://github.com/cshc/cshc-web) repository is also required, and is expected to be in the parent directory of this repository, in a folder named `cshc-web`
 
-1. Create your environment file:
+### Windows
+On Windows you will install the Docker Desktop application which includes Docker and Docker Compose.
+1. Install WSL2
+https://learn.microsoft.com/en-us/windows/wsl/install
+2. Install Docker Desktop for Windows
+https://docs.docker.com/desktop/setup/install/windows-install/
 
+### Mac
+Docker Desktop can be inst­alled on Mac with Intel or Apple Silicon processors.
+1. Install Docker Desktop for Mac
+https://docs.docker.com/desktop/setup/install/mac-install/
+
+### Linux
+On Linux you do not need the Docker Desktop application, just the Docker Engine and Docker Compose plugin.
+1. Install the Docker Engine
+https://docs.docker.com/engine/install/
+2. Install the Docker Compose plugin
+https://docs.docker.com/compose/install/linux/
+
+## Development Environment Setup
+The high-level setup process is:
+* Clone this repository and the [cshc-web](https://github.com/cshc/cshc-web) project into your local development directory.
+* Build the Docker container image.
+* Configure your `.env` file with the required environment variables.
+* Start the Docker containers using Docker Compose.
+* Run initial database setup and site initialization.
+
+In order for the containers to server your local copy of the `cshc-web` project, you need to ensure the project is cloned into the same parent directory as this repository.
+
+Example directory structure:
+```
+development/
+    ├── cshc-web/
+    └── cshc-web-v3-dev/
+```
+
+**NB:** All `docker` and `docker-compose` commands must be run in the `cshc-web-v3-dev` directory.
+
+### 1. Clone this project
 ```bash
+mkdir development
+cd development
+git clone https://github.com/benlye/cshc-web-v3-dev.git
+```
+
+### 2. Clone the cshc-web project
+**NB:** Skip this step if you already have `cshc-web` cloned in the parent directory.
+```bash
+git clone https://github.com/cshc/cshc-web.git
+```
+
+### 3. Create and configure your environment file:
+Secrets are passed into the container via environment variables defined in the `.env` file. The file `.env.example` is a template that shows which variables are required.
+```bash
+cd cshc-web-v3-dev
 cp .env.example .env
 ```
 
-2. Edit `.env` and add your actual secrets and configuration
+Edit `.env` and add your actual secrets and configuration.
 
-3. Build the Docker image:
-
+### 4. Build the Docker container image:
+We need to build the Docker image before starting the containers. The image will contain the software stack and all dependencies and needed to serve a local copy of the site.
 ```bash
-docker-compose build
+cd cshc-web-v3-dev
+docker build -t cshc-web-v3-dev .
 ```
 
-4. Start the containers:
+### 5. Start the containers:
+Once the image is built, start the containers using Docker Compose. The `-d` flag runs the containers in detached mode (in the background). To run the containers in the foreground and see logs, omit the `-d` flag.
+
+**Tip:** Run the containers in the foreground once to ensure that they start up without any errors (such as missing environmnent variables).
+
+**NB:** If you run the containers in the foreground, use `Ctrl+C` twice to stop them. If running in detached mode, use `docker-compose down`.
 
 ```bash
 docker-compose up -d
 ```
 
-5. Run initial setup (first time only):
+### 6. Run initial setup commands
+Once the containers are up we need to run some initial setup commands to initialize the database and site configuration. 
 
+These steps are typically only needed one time, on first setup, but they can be used to refresh the database and local media files later if needed.
+
+#### 6.1. Import the latest database dump:
+This command will copy the latest MySQL DB dump from the production Amazon S3 bucket to the local file system and convert it into a local SQLite3 database.
+
+**NB:** The conversion phase takes several minutes to complete, so please be patient.
 ```bash
-docker-compose exec web bash
+docker-compose exec -w /app/src web python manage.py import_db_dump
 ```
 
-Inside the container:
-
+#### 6.2. Copy media files:
+This command will create a local cache of media files from the production Amazon S3 bucket. It will also update the media files in the `cshc-v3-staging` bucket if needed.
 ```bash
-cd src
-python manage.py migrate
-python manage.py init_site
+docker-compose exec -w /app/src web python manage.py media_copy --local
+```
+
+#### 6.3. Initialize the site:
+This command will initialize the site configuration and create and populate and necessary database tables for the stats. 
+
+It should always be run after importing an updated database dump.
+```bash
+docker-compose exec -w /app/src web python manage.py init_site
 ```
 
 ## Running the Development Environment
 
-Start all services:
+### Start all services:
 
 ```bash
-docker-compose up
+docker-compose up -d
 ```
 
-The application will be available at:
-- Django: http://localhost:8000
-- Webpack dev server: http://localhost:3000
+The web site will now be available at http://localhost:8000
 
 ## Useful Commands
 
@@ -80,34 +160,25 @@ docker-compose logs -f
 docker-compose down
 ```
 
-### Rebuild after dependency changes:
+### Restart services:
+```bash
+docker-compose restart
+```
+
+### Restart services with new containers:
+```bash
+docker-compose restart --force-recreate
+```
+
+### Rebuild the container:
 
 ```bash
 docker-compose down
-docker-compose build --no-cache
-docker-compose up
+docker build -t cshc-web-v3-dev .
+docker-compose up -d
 ```
-
-## Importing Production Data
-
-From inside the container:
-
-```bash
-cd deployment
-fab -H sphinx.mythic-beasts.com database.import-prod-data
-cd ../src
-python manage.py migrate
-```
-
-## Environment Variables
-
-All secrets and configuration should be stored in the `.env` file (not committed to git).
-See `.env.example` for required variables.
 
 ## Notes
-
-- The container mounts your local codebase, so changes are reflected immediately
-- AWS credentials are mounted read-only from your host machine
+- The container mounts your local `cshc-web` codebase, so changes are reflected immediately
 - Memcached runs as a separate service
 - Webpack and Django run in separate containers for better isolation
-- `node_modules` is preserved in the container and not overwritten by the host mount
