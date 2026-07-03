@@ -27,7 +27,7 @@ services:
       - "3000:3000"
     env_file:
       - .env
-    command: npm run dev -- --host 0.0.0.0
+    command: npm run dev -- --host 0.0.0.0 --watch-poll
     stdin_open: true
     tty: true
 
