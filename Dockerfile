@@ -65,6 +65,10 @@ RUN mkdir -p /usr/local/src \
     && pip install 'graphene<3.0' \
     && pip install --src /usr/local/src -r requirements/local.txt
 
+# Install the certifi CA bundle (match the prod version)
+# Not entirely sure why this isn't in the Python requirements files.
+RUN pip install certifi==2018.10.15
+
 # Install npm dependencies
 RUN npm install
 
